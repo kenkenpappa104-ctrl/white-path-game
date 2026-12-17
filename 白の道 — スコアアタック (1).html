@@ -1,0 +1,2305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>白の道 — スコアアタック</title>
+  <meta name="description" content="白い画面を押し続けて迫ってくる黒い障害物を避けろ！0.01秒ごとに+1ptのスコアアタック＆無敵消しゴム付きブラウザゲーム。">
+  <meta name="theme-color" content="#111318">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="白の道 — スコアアタック">
+  <meta property="og:description" content="白い画面を押し続けて迫ってくる黒い障害物を避けろ！10,000ptのSランクを目指そう。">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="白の道 — スコアアタック">
+  <meta name="twitter:description" content="白い画面を押し続けて迫ってくる黒い障害物を避けろ！10,000ptのSランクを目指そう。">
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #1b1f27;
+      --panel-border: #2c3340;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #10b981;
+      --danger: #ef4444;
+      --cyan: #06b6d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100dvh;
+      padding: 10px 12px 14px;
+      gap: 10px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      flex-shrink: 0;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .lv-badge {
+      background: #252b36;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      letter-spacing: 0.04em;
+    }
+
+    .score-live {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .score-live-num {
+      font-size: 20px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      line-height: 1;
+    }
+
+    .score-live-unit {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .stat {
+      text-align: right;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    .stat-value {
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #6ee7b7;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: #252b36;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      background: #303846;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .canvas-frame {
+      position: relative;
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      aspect-ratio: 480 / 720;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 2px #2c3340;
+      background: #ffffff;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 14, 18, 0.52);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      opacity: 1;
+      transition: opacity 0.18s ease;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay-card {
+      background: rgba(20, 24, 31, 0.96);
+      border: 1px solid #353d4e;
+      border-radius: 20px;
+      padding: 24px 22px;
+      width: 100%;
+      max-width: 340px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .logo {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      margin: 0 0 6px;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.55;
+      margin: 0 0 16px;
+    }
+
+    .rule-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .rule-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: #e5e7eb;
+      background: #12151c;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid #262c38;
+    }
+
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-white { background: #fff; border: 2px solid #94a3b8; }
+    .dot-black { background: #000; border: 2px solid #ef4444; }
+    .dot-green { background: var(--accent); }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 18px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #052e1c;
+      background: var(--accent);
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .btn-primary:hover {
+      background: #34d399;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .result-title {
+      font-size: 24px;
+      font-weight: 900;
+      margin: 0 0 6px;
+      color: var(--danger);
+    }
+
+    .result-desc {
+      font-size: 12.5px;
+      color: #94a3b8;
+      margin: 0 0 12px;
+      line-height: 1.45;
+    }
+
+    .rank-box {
+      background: #12151c;
+      border: 1px solid #2b3242;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+    }
+
+    .rank-badge {
+      min-width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      line-height: 1;
+      flex-shrink: 0;
+      border: 2px solid transparent;
+    }
+
+    .rank-badge .rank-letter {
+      font-size: 22px;
+      letter-spacing: -0.02em;
+    }
+
+    .rank-badge .rank-lv {
+      font-size: 10px;
+      margin-top: 3px;
+      opacity: 0.9;
+    }
+
+    .rank-copy {
+      min-width: 0;
+    }
+
+    .rank-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #cbd5e1;
+      margin-bottom: 3px;
+    }
+
+    .rank-comment {
+      font-size: 12.5px;
+      color: #f3f4f6;
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .metric-box {
+      background: #12151c;
+      border: 1px solid #262c38;
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .metric-box .label {
+      font-size: 10px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .metric-box .val {
+      font-size: 20px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+
+    .metric-box .val.new-best {
+      color: #fbbf24;
+    }
+
+    .footer-hint {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 0 4px;
+      flex-shrink: 0;
+    }
+
+    .footer-hint strong {
+      color: #e5e7eb;
+    }
+
+    @media (max-height: 640px) {
+      .app { padding: 6px 8px 8px; gap: 6px; }
+      .hud { padding: 6px 10px; }
+      .footer-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <span class="lv-badge" id="hudLevel">LV.1</span>
+        <div class="score-live">
+          <span class="score-live-num" id="hudScore">0</span>
+          <span class="score-live-unit">pt</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div class="stat">
+          <span class="stat-label">BEST</span>
+          <span class="stat-value" id="hudBest">0</span>
+        </div>
+        <button class="icon-btn" id="btnMute" title="音声オン/オフ" aria-label="音声オン/オフ">🔊</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <div class="canvas-frame" id="canvasFrame">
+        <canvas id="gameCanvas" width="480" height="720"></canvas>
+
+        <!-- タイトルオーバーレイ -->
+        <div class="overlay" id="titleOverlay">
+          <div class="overlay-card">
+            <h1 class="logo">白の道</h1>
+            <p class="subtitle">白い画面を<strong>押し続けながら</strong><br>迫ってくる黒い障害物を避けろ！</p>
+            <div class="rule-pills">
+              <div class="rule-pill"><span class="dot dot-white"></span><span><strong>0.01秒ごとに +1pt</strong> スコアが加算</span></div>
+              <div class="rule-pill"><span class="dot dot-black"></span><span>動く黒い壁・ブロックに触れたら即アウト</span></div>
+              <div class="rule-pill"><span class="dot dot-green"></span><span>指を離すと<strong>ポーズ</strong>（同じ位置を押して再開）</span></div>
+              <div class="rule-pill"><span class="dot" style="background:#0ea5e9;border:2px solid #fff;"></span><span><strong>消しゴム</strong>で4秒無敵＆触れた黒を白く消去</span></div>
+            </div>
+            <button class="btn-primary" id="btnStart">はじめる</button>
+          </div>
+        </div>
+
+        <!-- ゲームオーバーオーバーレイ -->
+        <div class="overlay hidden" id="resultOverlay">
+          <div class="overlay-card">
+            <h2 class="result-title" id="resultTitle">OUT!</h2>
+            <p class="result-desc" id="resultDesc">黒い部分に触れてしまいました。</p>
+            <div class="rank-box">
+              <div class="rank-badge" id="rankBadge">
+                <span class="rank-letter" id="rankLetter">C</span>
+                <span class="rank-lv" id="rankLv">LV.1</span>
+              </div>
+              <div class="rank-copy">
+                <div class="rank-title" id="rankTitle">評価: ビギナー</div>
+                <p class="rank-comment" id="rankComment">まずはウォーミングアップ！次はもう少し耐えてみましょう。</p>
+              </div>
+            </div>
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <span class="label">SCORE</span>
+                <span class="val" id="resScore">0</span>
+              </div>
+              <div class="metric-box">
+                <span class="label">BEST</span>
+                <span class="val" id="resBest">0</span>
+              </div>
+            </div>
+            <button class="btn-primary" id="btnRetry">もう一度リトライ</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-hint">
+      <span id="statusHint">白い画面を<strong>長押し</strong>してスタート</span>
+      <span>PC: ドラッグ / スマホ: 長押しスライド</span>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const W = 480;
+      const H = 720;
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // 当たり判定用オフスクリーンキャンバス（純白＝セーフ、純黒＝アウト）
+      const hitCanvas = document.createElement('canvas');
+      hitCanvas.width = W;
+      hitCanvas.height = H;
+      const hitCtx = hitCanvas.getContext('2d', { willReadFrequently: true });
+
+      // UI要素
+      const hudLevel = document.getElementById('hudLevel');
+      const hudScore = document.getElementById('hudScore');
+      const hudBest = document.getElementById('hudBest');
+      const btnMute = document.getElementById('btnMute');
+      const titleOverlay = document.getElementById('titleOverlay');
+      const resultOverlay = document.getElementById('resultOverlay');
+      const resultTitle = document.getElementById('resultTitle');
+      const resultDesc = document.getElementById('resultDesc');
+      const resScore = document.getElementById('resScore');
+      const resBest = document.getElementById('resBest');
+      const rankBadge = document.getElementById('rankBadge');
+      const rankLetter = document.getElementById('rankLetter');
+      const rankLv = document.getElementById('rankLv');
+      const rankTitle = document.getElementById('rankTitle');
+      const rankComment = document.getElementById('rankComment');
+
+      const HIT_LABELS = {
+        rect: '黒い壁・ブロック',
+        spinner: '回転バー',
+        arrow: '突撃ヤジルシ',
+        star: '膨張スター',
+        homingStar: '追尾ミニスター',
+        grid: '黒塗りマス',
+        release: '指の気まぐれ離脱',
+        edge: '画面外への家出'
+      };
+
+      const HIT_COMMENTS = {
+        rect: [
+          '画面の大半は白いのに、なぜかその黒い角へ一直線でした。',
+          '漆黒のブロックに正面衝突。向こうもびっくりしてます。',
+          '豆腐の角ならセーフでしたが、黒の角はさすがにアウトです。'
+        ],
+        spinner: [
+          '回転バーにきれいに弾き飛ばされました。お見事な回転！',
+          '回転寿司なら取れてたタイミング。指は取られました。',
+          'ぐるぐる棒のファンサービスを受けすぎてしまいました。'
+        ],
+        arrow: [
+          '赤い点線で「こっち行くよ！」って親切に教えてましたのに！',
+          '矢印の誘導に素直すぎるほど従ってしまいましたね。',
+          '見事な命中率。矢印が遠くでガッツポーズしています。'
+        ],
+        star: [
+          'キラキラ☆…と思いきや普通に真っ黒で痛かったですね。',
+          '膨らむ星に吸い込まれました。重力には逆らえない…。',
+          '流れ星への願い事は「もう1回リトライ」で決まりです。'
+        ],
+        homingStar: [
+          'ひたすら追いかけてくるミニ星についに捕まりました！',
+          '小さいのにかなりしつこい星でした。惜しくも逃げ切れず。',
+          '「逃げても無駄ですよ」と言わんばかりの追尾でしたね。'
+        ],
+        grid: [
+          '「！」ってあんなに必死に警告していたのに見逃しましたね。',
+          'オセロなら完全に真っ黒へひっくり返されています。',
+          'あともう1マス隣なら白かった…人生ってそんなものです。'
+        ],
+        release: [
+          'あ、今ちょっと指が浮きましたよね？ちゃんと見てましたよ！',
+          'くしゃみ・通知・指滑りのどれかですね、わかります。',
+          '画面を離した瞬間、スコアもすっと現実に戻りました。'
+        ],
+        edge: [
+          '白い道から画面外へふらっと家出してしまいました。',
+          '枠の外にはもっと安全な白い世界があると思いましたか？'
+        ]
+      };
+
+      function pickRandom(list) {
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      function detectHitSource(px, py) {
+        if (px < 0 || px >= W || py < 0 || py >= H) return 'edge';
+        const tol = 4;
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const ob = obstacles[i];
+          if (ob.erased) continue;
+          if (ob.type === 'rect') {
+            if (px >= ob.x - tol && px <= ob.x + ob.w + tol && py >= ob.y - tol && py <= ob.y + ob.h + tol) {
+              return 'rect';
+            }
+          } else if (ob.type === 'spinner') {
+            const dx = px - ob.x;
+            const dy = py - ob.y;
+            const cos = Math.cos(-ob.angle);
+            const sin = Math.sin(-ob.angle);
+            const lx = dx * cos - dy * sin;
+            const ly = dx * sin + dy * cos;
+            if (Math.abs(lx) <= ob.len / 2 + tol && Math.abs(ly) <= ob.thick / 2 + tol) {
+              return 'spinner';
+            }
+          } else if (ob.type === 'arrow') {
+            if (Math.hypot(px - ob.x, py - ob.y) <= ob.size + tol) {
+              return 'arrow';
+            }
+          } else if (ob.type === 'star') {
+            if (ob.r > 0.5 && Math.hypot(px - ob.x, py - ob.y) <= ob.r + tol) {
+              return ob.subtype === 'homing' ? 'homingStar' : 'star';
+            }
+          } else if (ob.type === 'grid' && ob.phase === 'active') {
+            const cw = W / ob.cols;
+            const ch = H / ob.rows;
+            for (const idx of ob.cells) {
+              if (ob.cellEraseFade && ob.cellEraseFade[idx] !== undefined) continue;
+              const col = idx % ob.cols;
+              const row = Math.floor(idx / ob.cols);
+              const rx = col * cw;
+              const ry = row * ch;
+              if (px >= rx - tol && px <= rx + cw + tol && py >= ry - tol && py <= ry + ch + tol) {
+                return 'grid';
+              }
+            }
+          }
+        }
+        return 'rect';
+      }
+
+      function getRankInfo(sc) {
+        if (sc >= 17000) {
+          return {
+            rank: 'SSS',
+            label: '白の国の神',
+            bg: 'rgba(251, 191, 36, 0.2)',
+            border: '#fbbf24',
+            color: '#fde047'
+          };
+        }
+        if (sc >= 13000) {
+          return {
+            rank: 'SS',
+            label: '反射神経バグ',
+            bg: 'rgba(244, 114, 182, 0.18)',
+            border: '#f472b6',
+            color: '#f9a8d4'
+          };
+        }
+        if (sc >= 10000) {
+          return {
+            rank: 'S',
+            label: '漆黒クラッシャー',
+            bg: 'rgba(56, 189, 248, 0.18)',
+            border: '#38bdf8',
+            color: '#7dd3fc'
+          };
+        }
+        if (sc >= 8000) {
+          return {
+            rank: 'A',
+            label: '消しゴムマスター候補',
+            bg: 'rgba(16, 185, 129, 0.18)',
+            border: '#10b981',
+            color: '#6ee7b7'
+          };
+        }
+        if (sc >= 6500) {
+          return {
+            rank: 'B+',
+            label: '隙間マイスター',
+            bg: 'rgba(52, 211, 153, 0.14)',
+            border: '#34d399',
+            color: '#a7f3d0'
+          };
+        }
+        if (sc >= 5000) {
+          return {
+            rank: 'B',
+            label: 'そこそこ避け職人',
+            bg: 'rgba(96, 165, 250, 0.15)',
+            border: '#60a5fa',
+            color: '#bfdbfe'
+          };
+        }
+        if (sc >= 3000) {
+          return {
+            rank: 'C',
+            label: '白地愛好家（初心者）',
+            bg: 'rgba(148, 163, 184, 0.14)',
+            border: '#94a3b8',
+            color: '#e2e8f0'
+          };
+        }
+        if (sc >= 1500) {
+          return {
+            rank: 'D',
+            label: 'ビビリ回避マン',
+            bg: 'rgba(249, 115, 22, 0.14)',
+            border: '#fb923c',
+            color: '#fed7aa'
+          };
+        }
+        return {
+          rank: 'E',
+          label: '白の入り口（見習い）',
+          bg: 'rgba(100, 116, 139, 0.16)',
+          border: '#64748b',
+          color: '#cbd5e1'
+        };
+      }
+      const btnStart = document.getElementById('btnStart');
+      const btnRetry = document.getElementById('btnRetry');
+      const statusHint = document.getElementById('statusHint');
+
+      // ハイスコア読み込み
+      let bestScore = 0;
+      try {
+        const saved = localStorage.getItem('white_path_score_attack_best_v1');
+        if (saved) bestScore = parseInt(saved, 10) || 0;
+      } catch (e) {
+        bestScore = 0;
+      }
+
+      function saveBestScore(s) {
+        if (s > bestScore) {
+          bestScore = s;
+          try {
+            localStorage.setItem('white_path_score_attack_best_v1', String(bestScore));
+          } catch (e) {}
+          return true;
+        }
+        return false;
+      }
+
+      // 状態
+      let mode = 'menu'; // 'menu' | 'ready' | 'playing' | 'paused' | 'gameover'
+      let startTimeMs = 0;
+      let pausedAtMs = 0;
+      let pausePenalty = 0;
+      let pausePenaltyAccumMs = 0;
+      let score = 0;
+      let bonusScore = 0;
+      let eraseCombo = 0;
+      let popups = [];
+      let level = 1;
+      let lastLevel = 1;
+      let scrollOffset = 0;
+      let lastFrameTime = 0;
+      let activePointerId = null;
+      let pointerPos = { x: W / 2, y: H * 0.72 };
+      let prevPointerPos = null;
+      let trail = [];
+      let particles = [];
+      let obstacles = [];
+      let spawnTimer = 0.55;
+      let gridCooldown = 7.5;
+      let gridQueued = false;
+      let eraser = null;
+      let eraserSpawnTimer = 20.0;
+      let invincibleTimer = 0;
+      let levelFlash = 0;
+      let shakeTimer = 0;
+      let failMark = null;
+      let muted = false;
+      let rafId = null;
+
+      // Web Audio API サウンド
+      let audioCtx = null;
+      function ensureAudio() {
+        if (muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type = 'sine', vol = 0.14, endFreq = null) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+        }
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      function sfxStart() {
+        playTone(540, 0.08, 'triangle', 0.14, 820);
+      }
+
+      function sfxPause() {
+        playTone(420, 0.09, 'sine', 0.11, 300);
+      }
+
+      function sfxLevelUp() {
+        playTone(660, 0.09, 'triangle', 0.11);
+        setTimeout(() => playTone(880, 0.14, 'triangle', 0.12), 70);
+      }
+
+      function sfxFail() {
+        playTone(210, 0.24, 'sawtooth', 0.16, 65);
+        setTimeout(() => playTone(135, 0.22, 'square', 0.1, 50), 60);
+      }
+
+      function sfxGridWarn() {
+        playTone(440, 0.08, 'sine', 0.09);
+      }
+
+      function sfxGridSlam() {
+        playTone(130, 0.18, 'triangle', 0.18, 55);
+      }
+
+      let lastEraseSfxMs = 0;
+      function sfxPickup() {
+        playTone(659.25, 0.08, 'triangle', 0.14);
+        setTimeout(() => playTone(880, 0.09, 'triangle', 0.14), 60);
+        setTimeout(() => playTone(1174.66, 0.16, 'sine', 0.14), 120);
+      }
+
+      function sfxErase(combo = 1) {
+        const nowMs = performance.now();
+        if (nowMs - lastEraseSfxMs < 75) return;
+        lastEraseSfxMs = nowMs;
+        const boost = Math.min(combo - 1, 8) * 55;
+        playTone(700 + boost, 0.08, 'sine', 0.11, 1120 + boost);
+      }
+
+      function spawnBonusPopup(x, y, pts, combo, isBig = false) {
+        const clampedX = Math.max(54, Math.min(W - 54, x));
+        const clampedY = Math.max(46, Math.min(H - 36, y - 16));
+        popups.push({
+          x: clampedX,
+          y: clampedY,
+          text: `+${pts}pt`,
+          sub: combo >= 2 ? `${combo} COMBO!` : '',
+          color: isBig || combo >= 3 ? '#f59e0b' : '#0ea5e9',
+          life: 0.9,
+          maxLife: 0.9,
+          vy: -56
+        });
+      }
+
+      function awardEraseBonus(x, y, basePts, isBig = false) {
+        eraseCombo += 1;
+        const pts = basePts + (eraseCombo - 1) * 25;
+        bonusScore += pts;
+        score += pts;
+        spawnBonusPopup(x, y, pts, eraseCombo, isBig);
+        sfxErase(eraseCombo);
+        updateHUD();
+      }
+
+      function eraseAtPoint(px, py) {
+        const R = 22;
+        for (const ob of obstacles) {
+          if (ob.erased) continue;
+          if (ob.type === 'rect') {
+            if (
+              px >= ob.x - R && px <= ob.x + ob.w + R &&
+              py >= ob.y - R && py <= ob.y + ob.h + R
+            ) {
+              ob.erased = true;
+              ob.eraseFade = 1.0;
+              spawnSparks(px, py, '#38bdf8', 10);
+              spawnSparks(px, py, '#e2e8f0', 10);
+              awardEraseBonus(px, py, 50, false);
+            }
+          } else if (ob.type === 'spinner') {
+            const dx = px - ob.x;
+            const dy = py - ob.y;
+            const cos = Math.cos(-ob.angle);
+            const sin = Math.sin(-ob.angle);
+            const lx = dx * cos - dy * sin;
+            const ly = dx * sin + dy * cos;
+            if (Math.abs(lx) <= ob.len / 2 + R && Math.abs(ly) <= ob.thick / 2 + R) {
+              ob.erased = true;
+              ob.eraseFade = 1.0;
+              spawnSparks(px, py, '#38bdf8', 12);
+              spawnSparks(px, py, '#e2e8f0', 12);
+              awardEraseBonus(px, py, 50, false);
+            }
+          } else if (ob.type === 'arrow') {
+            if (Math.hypot(px - ob.x, py - ob.y) <= ob.size + R) {
+              ob.erased = true;
+              ob.eraseFade = 1.0;
+              spawnSparks(ob.x, ob.y, '#38bdf8', 10);
+              spawnSparks(ob.x, ob.y, '#e2e8f0', 10);
+              awardEraseBonus(ob.x, ob.y, 50, false);
+            }
+          } else if (ob.type === 'star') {
+            if (ob.r > 0.5 && Math.hypot(px - ob.x, py - ob.y) <= ob.r * 0.85 + R) {
+              ob.erased = true;
+              ob.eraseFade = 1.0;
+              spawnSparks(ob.x, ob.y, '#38bdf8', 14);
+              spawnSparks(ob.x, ob.y, '#e2e8f0', 14);
+              awardEraseBonus(ob.x, ob.y, 100, true);
+            }
+          } else if (ob.type === 'grid' && ob.phase === 'active') {
+            if (!ob.cellEraseFade) ob.cellEraseFade = {};
+            const cw = W / ob.cols;
+            const ch = H / ob.rows;
+            for (const idx of ob.cells) {
+              if (ob.cellEraseFade[idx] !== undefined) continue;
+              const col = idx % ob.cols;
+              const row = Math.floor(idx / ob.cols);
+              const rx = col * cw;
+              const ry = row * ch;
+              if (px >= rx - R && px <= rx + cw + R && py >= ry - R && py <= ry + ch + R) {
+                ob.cellEraseFade[idx] = 1.0;
+                spawnSparks(px, py, '#38bdf8', 12);
+                spawnSparks(px, py, '#e2e8f0', 14);
+                awardEraseBonus(rx + cw / 2, ry + ch / 2, 100, true);
+              }
+            }
+          }
+        }
+      }
+
+      function eraseAlongSegment(p0, p1) {
+        const dx = p1.x - p0.x;
+        const dy = p1.y - p0.y;
+        const dist = Math.hypot(dx, dy);
+        const steps = Math.max(1, Math.ceil(dist / 10));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          eraseAtPoint(p0.x + dx * t, p0.y + dy * t);
+        }
+      }
+
+      function spawnSparks(x, y, color, count = 28) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 80 + Math.random() * 240;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 0.4 + Math.random() * 0.35,
+            maxLife: 0.75,
+            size: 2.5 + Math.random() * 3.5,
+            color
+          });
+        }
+      }
+
+      // 障害物スポーン（上下左右の4方向から迫ってくるパターンをミックス）
+      function spawnObstaclePattern(lv) {
+        const baseSpeed = 115 + Math.min(lv - 1, 16) * 18;
+        const speedJitter = 0.93 + Math.random() * 0.14;
+        const spd = baseSpeed * speedJitter;
+
+        // 進行方向をランダム選択: 'down' | 'up' | 'right' | 'left'
+        const dirs = ['down', 'up', 'right', 'left'];
+        const dir = dirs[Math.floor(Math.random() * dirs.length)];
+        const isVertical = (dir === 'down' || dir === 'up');
+        const sign = (dir === 'down' || dir === 'right') ? 1 : -1;
+
+        const r = Math.random();
+
+        // A) 矢印（画面端で1回止まって矢印の方向へ急発進。LV.5以降は2本同時発射も）
+        if (r < 0.22) {
+          const margin = 44;
+          const isTwin = lv >= 5 && Math.random() < 0.45;
+          const count = isTwin ? 2 : 1;
+          const usedDirs = [];
+          for (let k = 0; k < count; k++) {
+            let pickDir = dir;
+            if (k === 1) {
+              const otherDirs = dirs.filter((d) => !usedDirs.includes(d));
+              pickDir = otherDirs[Math.floor(Math.random() * otherDirs.length)];
+            }
+            usedDirs.push(pickDir);
+
+            let ex, ey;
+            if (pickDir === 'down') {
+              ex = 60 + Math.random() * (W - 120);
+              ey = margin;
+            } else if (pickDir === 'up') {
+              ex = 60 + Math.random() * (W - 120);
+              ey = H - margin;
+            } else if (pickDir === 'right') {
+              ex = margin;
+              ey = 90 + Math.random() * (H - 180);
+            } else {
+              ex = W - margin;
+              ey = 90 + Math.random() * (H - 180);
+            }
+            // 画面内側（プレイヤー方向寄りまたは中央付近）へ角度をつける
+            const spread = isTwin ? (k === 0 ? -45 : 45) : 0;
+            const targetX = pointerPos ? (pointerPos.x * 0.55 + (W / 2) * 0.45 + spread + (Math.random() - 0.5) * 70) : W / 2;
+            const targetY = pointerPos ? (pointerPos.y * 0.55 + (H / 2) * 0.45 + spread + (Math.random() - 0.5) * 70) : H / 2;
+            const angle = Math.atan2(targetY - ey, targetX - ex);
+            const enterDist = 75;
+            obstacles.push({
+              type: 'arrow',
+              x: ex - Math.cos(angle) * enterDist,
+              y: ey - Math.sin(angle) * enterDist,
+              startX: ex - Math.cos(angle) * enterDist,
+              startY: ey - Math.sin(angle) * enterDist,
+              holdX: ex,
+              holdY: ey,
+              angle,
+              phase: 'enter', // 'enter' -> 'pause' -> 'dash'
+              timer: 0,
+              enterDur: 0.38,
+              pauseDur: Math.max(0.58, 1.25 - Math.min(lv - 1, 12) * 0.06) + (isTwin ? 0.14 : 0),
+              dashSpeed: 290 + Math.min(lv - 1, 14) * 22,
+              size: isTwin ? 27 : 30
+            });
+          }
+          return;
+        }
+
+        // B) 星（画面外から中央で膨張する通常版に加え、LV.5以降は追尾する小さい星も）
+        if (r < 0.4) {
+          const edge = Math.floor(Math.random() * 4);
+          let sx, sy;
+          if (edge === 0) { sx = 80 + Math.random() * (W - 160); sy = -42; }
+          else if (edge === 1) { sx = 80 + Math.random() * (W - 160); sy = H + 42; }
+          else if (edge === 2) { sx = -42; sy = 140 + Math.random() * (H - 280); }
+          else { sx = W + 42; sy = 140 + Math.random() * (H - 280); }
+
+          if (lv >= 5 && Math.random() < 0.48) {
+            const initAngle = Math.atan2((pointerPos ? pointerPos.y : H / 2) - sy, (pointerPos ? pointerPos.x : W / 2) - sx);
+            const initSpd = 120 + Math.min(lv - 5, 10) * 10;
+            obstacles.push({
+              type: 'star',
+              subtype: 'homing',
+              x: sx,
+              y: sy,
+              vx: Math.cos(initAngle) * initSpd,
+              vy: Math.sin(initAngle) * initSpd,
+              speed: initSpd,
+              turnRate: 2.3 + Math.min(lv - 5, 10) * 0.12,
+              r: 20,
+              baseR: 20,
+              angle: Math.random() * Math.PI * 2,
+              vAngle: (Math.random() < 0.5 ? 1 : -1) * 4.2,
+              phase: 'track', // 'track' -> 'shrink'
+              timer: 0,
+              trackDur: Math.min(4.0, 3.0 + (lv - 5) * 0.14),
+              shrinkDur: 0.55
+            });
+            return;
+          }
+
+          const tx = W / 2 + (Math.random() - 0.5) * 140;
+          const ty = H / 2 + (Math.random() - 0.5) * 180;
+          obstacles.push({
+            type: 'star',
+            subtype: 'expand',
+            x: sx,
+            y: sy,
+            startX: sx,
+            startY: sy,
+            targetX: tx,
+            targetY: ty,
+            r: 22,
+            baseR: 22,
+            maxR: Math.min(124, 86 + lv * 3),
+            angle: Math.random() * Math.PI * 2,
+            vAngle: (Math.random() < 0.5 ? 1 : -1) * (1.1 + Math.min(lv, 12) * 0.1),
+            phase: 'toCenter', // 'toCenter' -> 'grow' -> 'shrink'
+            timer: 0,
+            moveDur: Math.max(0.85, 1.45 - Math.min(lv - 1, 12) * 0.05),
+            growDur: Math.max(0.75, 1.35 - Math.min(lv - 1, 12) * 0.05),
+            shrinkDur: 0.8
+          });
+          return;
+        }
+
+        // 1) 回転バー（LV3以降、上下左右どの方向からも侵入）
+        if (lv >= 3 && r < 0.56) {
+          const len = Math.min(220, 130 + lv * 8);
+          const thick = 22;
+          const vAngle = (Math.random() < 0.5 ? 1 : -1) * (0.95 + Math.min(lv, 12) * 0.13);
+          if (isVertical) {
+            const cx = 100 + Math.random() * (W - 200);
+            const startY = dir === 'down' ? (-len / 2 - 12) : (H + len / 2 + 12);
+            obstacles.push({
+              type: 'spinner',
+              x: cx,
+              y: startY,
+              len,
+              thick,
+              vx: 0,
+              vy: sign * spd * 0.86,
+              angle: Math.random() * Math.PI,
+              vAngle
+            });
+          } else {
+            const cy = 120 + Math.random() * (H - 240);
+            const startX = dir === 'right' ? (-len / 2 - 12) : (W + len / 2 + 12);
+            obstacles.push({
+              type: 'spinner',
+              x: startX,
+              y: cy,
+              len,
+              thick,
+              vx: sign * spd * 0.78,
+              vy: 0,
+              angle: Math.random() * Math.PI,
+              vAngle
+            });
+          }
+          return;
+        }
+
+        // 2) 隙間つきのロングゲート（上下＝横長ゲート / 左右＝縦長ゲート）
+        if (r < 0.8) {
+          if (isVertical) {
+            const gapW = Math.max(115, 200 - (lv - 1) * 9);
+            const gapX = 28 + Math.random() * (W - gapW - 56);
+            const h = 26 + Math.random() * 12;
+            const startY = dir === 'down' ? (-h - 10) : (H + 10);
+            if (gapX > 4) {
+              obstacles.push({ type: 'rect', x: 0, y: startY, w: gapX, h, vx: 0, vy: sign * spd });
+            }
+            const rightX = gapX + gapW;
+            if (rightX < W - 4) {
+              obstacles.push({ type: 'rect', x: rightX, y: startY, w: W - rightX, h, vx: 0, vy: sign * spd });
+            }
+          } else {
+            const gapH = Math.max(130, 235 - (lv - 1) * 10);
+            const gapY = 36 + Math.random() * (H - gapH - 72);
+            const w = 26 + Math.random() * 12;
+            const startX = dir === 'right' ? (-w - 10) : (W + 10);
+            const hSpd = spd * 0.78;
+            if (gapY > 4) {
+              obstacles.push({ type: 'rect', x: startX, y: 0, w, h: gapY, vx: sign * hSpd, vy: 0 });
+            }
+            const bottomY = gapY + gapH;
+            if (bottomY < H - 4) {
+              obstacles.push({ type: 'rect', x: startX, y: bottomY, w, h: H - bottomY, vx: sign * hSpd, vy: 0 });
+            }
+          }
+          return;
+        }
+
+        // 3) 迫ってくるブラックブロック（LV5以降は2個、序盤は1個）
+        const count = lv >= 5 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          if (isVertical) {
+            const w = 68 + Math.random() * 64;
+            const h = 56 + Math.random() * 54;
+            const x = 16 + Math.random() * (W - w - 32);
+            const offset = i * 95;
+            const startY = dir === 'down' ? (-h - 12 - offset) : (H + 12 + offset);
+            obstacles.push({
+              type: 'rect',
+              x,
+              y: startY,
+              w,
+              h,
+              vx: 0,
+              vy: sign * spd * (1 + i * 0.08)
+            });
+          } else {
+            const w = 56 + Math.random() * 54;
+            const h = 72 + Math.random() * 76;
+            const y = 24 + Math.random() * (H - h - 48);
+            const offset = i * 95;
+            const hSpd = spd * 0.88 * (1 + i * 0.08);
+            const startX = dir === 'right' ? (-w - 12 - offset) : (W + 12 + offset);
+            obstacles.push({
+              type: 'rect',
+              x: startX,
+              y,
+              w,
+              h,
+              vx: sign * hSpd,
+              vy: 0
+            });
+          }
+        }
+      }
+
+      function drawStarPath(c, outerR, innerR, points) {
+        c.beginPath();
+        for (let i = 0; i < points * 2; i++) {
+          const rad = (i % 2 === 0) ? outerR : innerR;
+          const a = (i * Math.PI) / points - Math.PI / 2;
+          const px = Math.cos(a) * rad;
+          const py = Math.sin(a) * rad;
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+      }
+
+      function drawArrowShape(c, size) {
+        // 先端が +x 方向を向くシャープな黒矢印
+        const tipX = size * 0.95;
+        const headBaseX = size * 0.1;
+        const headHalfW = size * 0.66;
+        const tailX = -size * 0.95;
+        const tailHalfW = size * 0.28;
+        c.beginPath();
+        c.moveTo(tipX, 0);
+        c.lineTo(headBaseX, -headHalfW);
+        c.lineTo(headBaseX, -tailHalfW);
+        c.lineTo(tailX, -tailHalfW);
+        c.lineTo(tailX, tailHalfW);
+        c.lineTo(headBaseX, tailHalfW);
+        c.lineTo(headBaseX, headHalfW);
+        c.closePath();
+        c.fill();
+      }
+
+      function drawObstacleList(c, color, isDisplay = false) {
+        c.fillStyle = color;
+        for (const ob of obstacles) {
+          if (ob.erased) {
+            if (!isDisplay || ob.eraseFade <= 0) continue;
+            const alpha = Math.max(0, ob.eraseFade);
+            c.save();
+            c.globalAlpha = alpha;
+            c.fillStyle = '#ffffff';
+            c.strokeStyle = '#38bdf8';
+            c.lineWidth = 2.5;
+            if (ob.type === 'rect') {
+              c.fillRect(ob.x, ob.y, ob.w, ob.h);
+              c.strokeRect(ob.x, ob.y, ob.w, ob.h);
+            } else if (ob.type === 'spinner') {
+              c.translate(ob.x, ob.y);
+              c.rotate(ob.angle);
+              c.fillRect(-ob.len / 2, -ob.thick / 2, ob.len, ob.thick);
+              c.strokeRect(-ob.len / 2, -ob.thick / 2, ob.len, ob.thick);
+            } else if (ob.type === 'arrow') {
+              c.translate(ob.x, ob.y);
+              c.rotate(ob.angle);
+              drawArrowShape(c, ob.size);
+              c.stroke();
+            } else if (ob.type === 'star' && ob.r > 0.5) {
+              c.translate(ob.x, ob.y);
+              c.rotate(ob.angle);
+              drawStarPath(c, ob.r, ob.r * 0.46, 5);
+              c.fill();
+              c.stroke();
+            }
+            c.restore();
+            continue;
+          }
+          if (ob.type === 'rect') {
+            c.fillStyle = color;
+            c.fillRect(ob.x, ob.y, ob.w, ob.h);
+          } else if (ob.type === 'spinner') {
+            c.save();
+            c.translate(ob.x, ob.y);
+            c.rotate(ob.angle);
+            c.fillStyle = color;
+            c.fillRect(-ob.len / 2, -ob.thick / 2, ob.len, ob.thick);
+            c.restore();
+          } else if (ob.type === 'arrow') {
+            // 表示用キャンバスのみ、停止中の照準ガイドラインを薄く描く（当たり判定には含めない）
+            if (isDisplay && ob.phase === 'pause') {
+              const progress = ob.timer / ob.pauseDur;
+              c.save();
+              c.strokeStyle = `rgba(239, 68, 68, ${0.22 + progress * 0.45})`;
+              c.lineWidth = 2.5;
+              c.setLineDash([8, 8]);
+              c.beginPath();
+              c.moveTo(ob.x, ob.y);
+              c.lineTo(ob.x + Math.cos(ob.angle) * 760, ob.y + Math.sin(ob.angle) * 760);
+              c.stroke();
+              c.setLineDash([]);
+              c.restore();
+            }
+            const jitter = (isDisplay && ob.phase === 'pause')
+              ? (Math.random() - 0.5) * 2.4 * (ob.timer / ob.pauseDur)
+              : 0;
+            c.save();
+            c.translate(ob.x + jitter, ob.y + jitter);
+            c.rotate(ob.angle);
+            c.fillStyle = color;
+            drawArrowShape(c, ob.size);
+            c.restore();
+          } else if (ob.type === 'star') {
+            if (ob.subtype === 'homing') {
+              // 追尾ミニスター（赤い点線リングと赤いコアでひと目で識別）
+              if (isDisplay && ob.phase === 'track' && ob.r > 1) {
+                c.save();
+                c.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+                c.lineWidth = 1.8;
+                c.setLineDash([4, 4]);
+                c.beginPath();
+                c.arc(ob.x, ob.y, ob.r + 7, 0, Math.PI * 2);
+                c.stroke();
+                c.setLineDash([]);
+                c.restore();
+              }
+              if (ob.r > 0.5) {
+                c.save();
+                c.translate(ob.x, ob.y);
+                c.rotate(ob.angle);
+                c.fillStyle = color;
+                drawStarPath(c, ob.r, ob.r * 0.46, 5);
+                c.fill();
+                if (isDisplay) {
+                  c.fillStyle = '#ef4444';
+                  c.beginPath();
+                  c.arc(0, 0, Math.max(2, ob.r * 0.22), 0, Math.PI * 2);
+                  c.fill();
+                }
+                c.restore();
+              }
+            } else {
+              // 表示用キャンバスのみ、巨大化する最大サイズの目安リングをうっすら表示
+              if (isDisplay && (ob.phase === 'toCenter' || ob.phase === 'grow')) {
+                c.save();
+                c.strokeStyle = ob.phase === 'grow' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(15, 23, 42, 0.12)';
+                c.lineWidth = 1.5;
+                c.setLineDash([6, 6]);
+                c.beginPath();
+                c.arc(ob.targetX, ob.targetY, ob.maxR * 0.72, 0, Math.PI * 2);
+                c.stroke();
+                c.setLineDash([]);
+                c.restore();
+              }
+              if (ob.r > 0.5) {
+                c.save();
+                c.translate(ob.x, ob.y);
+                c.rotate(ob.angle);
+                c.fillStyle = color;
+                drawStarPath(c, ob.r, ob.r * 0.46, 5);
+                c.fill();
+                c.restore();
+              }
+            }
+          } else if (ob.type === 'grid') {
+            const cols = ob.cols;
+            const rows = ob.rows;
+            const cw = W / cols;
+            const ch = H / rows;
+            if (isDisplay) {
+              // 分割線
+              c.save();
+              c.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+              c.lineWidth = 2;
+              c.setLineDash([8, 8]);
+              c.beginPath();
+              for (let x = 1; x < cols; x++) {
+                c.moveTo(cw * x, 0); c.lineTo(cw * x, H);
+              }
+              for (let y = 1; y < rows; y++) {
+                c.moveTo(0, ch * y); c.lineTo(W, ch * y);
+              }
+              c.stroke();
+              c.setLineDash([]);
+              c.restore();
+            }
+            for (const idx of ob.cells) {
+              const col = idx % cols;
+              const row = Math.floor(idx / cols);
+              const rc = { x: col * cw, y: row * ch, w: cw, h: ch };
+              if (ob.phase === 'warn') {
+                if (isDisplay) {
+                  const p = Math.min(1, ob.timer / ob.warnDur);
+                  const pulse = 0.5 + 0.5 * Math.sin(ob.timer * 18);
+                  c.save();
+                  c.fillStyle = `rgba(239, 68, 68, ${0.12 + p * 0.14 + pulse * 0.08})`;
+                  c.fillRect(rc.x, rc.y, rc.w, rc.h);
+                  const pad = cols === 3 ? 7 : 10;
+                  c.strokeStyle = `rgba(239, 68, 68, ${0.45 + p * 0.45})`;
+                  c.lineWidth = cols === 3 ? 3 : 4;
+                  c.setLineDash([10, 7]);
+                  c.strokeRect(rc.x + pad, rc.y + pad, rc.w - pad * 2, rc.h - pad * 2);
+                  c.setLineDash([]);
+                  c.fillStyle = `rgba(220, 38, 38, ${0.65 + pulse * 0.35})`;
+                  c.font = `900 ${cols === 3 ? 34 : 42}px system-ui, sans-serif`;
+                  c.textAlign = 'center';
+                  c.textBaseline = 'middle';
+                  c.fillText('!', rc.x + rc.w / 2, rc.y + rc.h / 2);
+                  c.restore();
+                }
+              } else if (ob.phase === 'active') {
+                if (ob.cellEraseFade && ob.cellEraseFade[idx] !== undefined) {
+                  // 消しゴムで白く消されたマス（当たり判定から除外）
+                  if (isDisplay && ob.cellEraseFade[idx] > 0) {
+                    c.save();
+                    c.fillStyle = '#ffffff';
+                    c.fillRect(rc.x, rc.y, rc.w, rc.h);
+                    c.globalAlpha = Math.max(0, ob.cellEraseFade[idx]);
+                    c.strokeStyle = '#38bdf8';
+                    c.lineWidth = 3;
+                    c.strokeRect(rc.x + 2, rc.y + 2, rc.w - 4, rc.h - 4);
+                    c.restore();
+                  }
+                } else {
+                  c.fillStyle = color;
+                  c.fillRect(rc.x, rc.y, rc.w, rc.h);
+                }
+              } else if (ob.phase === 'fade') {
+                if (ob.cellEraseFade && ob.cellEraseFade[idx] !== undefined) continue;
+                if (isDisplay) {
+                  const alpha = Math.max(0, 1 - ob.timer / ob.fadeDur);
+                  c.save();
+                  c.globalAlpha = alpha;
+                  c.fillStyle = color;
+                  c.fillRect(rc.x, rc.y, rc.w, rc.h);
+                  c.restore();
+                }
+              }
+            }
+          }
+        }
+      }
+
+      function renderHitMask() {
+        hitCtx.fillStyle = '#ffffff';
+        hitCtx.fillRect(0, 0, W, H);
+        drawObstacleList(hitCtx, '#000000');
+      }
+
+      function isPointBlack(x, y) {
+        const ix = Math.round(x);
+        const iy = Math.round(y);
+        if (ix < 0 || ix >= W || iy < 0 || iy >= H) return true;
+        const data = hitCtx.getImageData(ix, iy, 1, 1).data;
+        return data[0] < 180;
+      }
+
+      function checkSegmentCollision(p0, p1) {
+        const dx = p1.x - p0.x;
+        const dy = p1.y - p0.y;
+        const dist = Math.hypot(dx, dy);
+        const steps = Math.max(1, Math.ceil(dist / 2));
+        for (let i = 0; i <= steps; i++) {
+          const r = i / steps;
+          const x = p0.x + dx * r;
+          const y = p0.y + dy * r;
+          if (isPointBlack(x, y)) {
+            return { hit: true, x, y };
+          }
+        }
+        return { hit: false };
+      }
+
+      function spawnEraser() {
+        const marginX = 56;
+        const marginY = 92;
+        let x = W / 2;
+        let y = H / 2;
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const tx = marginX + Math.random() * (W - marginX * 2);
+          const ty = marginY + Math.random() * (H - marginY * 2);
+          if (Math.hypot(tx - pointerPos.x, ty - pointerPos.y) >= 85) {
+            x = tx;
+            y = ty;
+            break;
+          }
+          x = tx;
+          y = ty;
+        }
+        eraser = { x, y, r: 22, age: 0 };
+      }
+
+      function pickupEraser() {
+        if (!eraser) return;
+        const ex = eraser.x;
+        const ey = eraser.y;
+        eraser = null;
+        invincibleTimer = 4.0;
+        eraseCombo = 0;
+        eraserSpawnTimer = 20.0;
+        spawnSparks(ex, ey, '#38bdf8', 22);
+        spawnSparks(ex, ey, '#fbbf24', 16);
+        sfxPickup();
+        statusHint.innerHTML = '消しゴム取得！ <strong>4秒間無敵＆黒を消去</strong>';
+      }
+
+      function drawEraser(c, item, now) {
+        const bob = Math.sin(now * 0.005) * 4;
+        const pulse = 1 + Math.sin(now * 0.008) * 0.08;
+        c.save();
+        c.translate(item.x, item.y + bob);
+
+        // 発光ハロー（白地でも黒地でも目立つように）
+        c.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        c.beginPath();
+        c.arc(0, 0, item.r * 1.45 * pulse, 0, Math.PI * 2);
+        c.fill();
+
+        c.strokeStyle = 'rgba(14, 165, 233, 0.65)';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(0, 0, item.r * 1.18 * pulse, 0, Math.PI * 2);
+        c.stroke();
+
+        // 消しゴム本体（定番の青スリーブ＋白い消しゴム）
+        c.rotate(-0.35);
+        c.shadowColor = 'rgba(15, 23, 42, 0.35)';
+        c.shadowBlur = 8;
+        c.shadowOffsetY = 3;
+
+        // 外枠（白）
+        c.fillStyle = '#ffffff';
+        c.strokeStyle = '#0f172a';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.roundRect(-18, -11, 36, 22, 4);
+        c.fill();
+        c.stroke();
+
+        c.shadowColor = 'transparent';
+        c.shadowBlur = 0;
+        c.shadowOffsetY = 0;
+
+        // スリーブ部分（スカイブルー）
+        c.fillStyle = '#0ea5e9';
+        c.fillRect(-17, -10, 21, 20);
+
+        // スリーブのアクセントライン
+        c.fillStyle = '#f8fafc';
+        c.fillRect(-17, 1, 21, 3.5);
+        c.fillStyle = '#0369a1';
+        c.fillRect(3, -10, 2.5, 20);
+
+        // 右側の白い消しゴム面を強調する細い斜線ハイライト
+        c.fillStyle = 'rgba(148, 163, 184, 0.28)';
+        c.fillRect(10, -8, 4, 16);
+
+        c.restore();
+      }
+
+      function getCanvasPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((e.clientX - rect.left) / rect.width) * W,
+          y: ((e.clientY - rect.top) / rect.height) * H
+        };
+      }
+
+      function updateHUD() {
+        hudLevel.textContent = `LV.${level}`;
+        hudScore.textContent = String(score);
+        hudBest.textContent = String(bestScore);
+        btnMute.textContent = muted ? '🔇' : '🔊';
+      }
+
+      function prepareReady() {
+        mode = 'ready';
+        activePointerId = null;
+        score = 0;
+        level = 1;
+        lastLevel = 1;
+        obstacles = [];
+        trail = [];
+        failMark = null;
+        prevPointerPos = null;
+        spawnTimer = 0.85;
+        gridCooldown = 10.0;
+        gridQueued = false;
+        eraser = null;
+        eraserSpawnTimer = 20.0;
+        invincibleTimer = 0;
+        pausePenalty = 0;
+        pausePenaltyAccumMs = 0;
+        bonusScore = 0;
+        eraseCombo = 0;
+        popups = [];
+        levelFlash = 0;
+        titleOverlay.classList.add('hidden');
+        resultOverlay.classList.add('hidden');
+        updateHUD();
+        statusHint.innerHTML = '白い画面の<strong>好きな場所を長押し</strong>してスタート';
+      }
+
+      function startRun(p, pointerId) {
+        activePointerId = pointerId;
+        try { canvas.setPointerCapture(pointerId); } catch (_) {}
+        pointerPos = p;
+        prevPointerPos = p;
+        trail = [{ x: p.x, y: p.y }];
+        obstacles = [];
+        score = 0;
+        level = 1;
+        lastLevel = 1;
+        spawnTimer = 0.85;
+        gridCooldown = 10.0;
+        gridQueued = false;
+        eraser = null;
+        eraserSpawnTimer = 20.0;
+        invincibleTimer = 0;
+        pausePenalty = 0;
+        pausePenaltyAccumMs = 0;
+        bonusScore = 0;
+        eraseCombo = 0;
+        popups = [];
+        startTimeMs = performance.now();
+        mode = 'playing';
+        statusHint.innerHTML = '黒い障害物を避けて耐えろ！（指を離すとポーズ）';
+        sfxStart();
+        updateHUD();
+      }
+
+      function triggerGameOver(x, y, reason, hitSource = null) {
+        if (mode !== 'playing') return;
+        mode = 'gameover';
+        activePointerId = null;
+        shakeTimer = 0.28;
+        failMark = { x, y, life: 1.0 };
+        spawnSparks(x, y, '#ef4444', 32);
+        sfxFail();
+
+        const source = reason === 'release' ? 'release' : (hitSource || detectHitSource(x, y));
+        const causeLabel = HIT_LABELS[source] || '黒い障害物';
+        const hitComment = pickRandom(HIT_COMMENTS[source] || HIT_COMMENTS.rect);
+
+        const isNewBest = saveBestScore(score);
+        updateHUD();
+
+        resultTitle.textContent = reason === 'release' ? '指が離れました！' : 'OUT!';
+        resultDesc.textContent = `${isNewBest ? '新記録！ ' : ''}アウト原因：${causeLabel}`;
+        const info = getRankInfo(score);
+        rankLetter.textContent = info.rank;
+        rankLv.textContent = `LV.${level}`;
+        rankTitle.textContent = `評価: ${info.label}`;
+        rankComment.textContent = hitComment;
+        rankBadge.style.background = info.bg;
+        rankBadge.style.borderColor = info.border;
+        rankBadge.style.color = info.color;
+
+        resScore.textContent = `${score} pt`;
+        resBest.textContent = `${bestScore} pt`;
+        resBest.className = isNewBest ? 'val new-best' : 'val';
+        statusHint.innerHTML = 'リトライしてベストスコア更新を目指そう！';
+
+        setTimeout(() => {
+          if (mode === 'gameover') {
+            resultOverlay.classList.remove('hidden');
+          }
+        }, 280);
+      }
+
+      // ポインター操作
+      canvas.addEventListener('pointerdown', (e) => {
+        ensureAudio();
+        const p = getCanvasPoint(e);
+        if (mode === 'ready') {
+          if (p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H) {
+            startRun(p, e.pointerId);
+          }
+          return;
+        }
+        if (mode === 'paused') {
+          // 離した場所の近くをタッチしたら再開
+          if (Math.hypot(p.x - pointerPos.x, p.y - pointerPos.y) <= 44) {
+            const pausedDuration = performance.now() - pausedAtMs;
+            startTimeMs += pausedDuration;
+            activePointerId = e.pointerId;
+            try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            prevPointerPos = { x: pointerPos.x, y: pointerPos.y };
+            mode = 'playing';
+            statusHint.innerHTML = invincibleTimer > 0
+              ? '消しゴム取得！ <strong>4秒間無敵＆黒を消去</strong>'
+              : '黒い障害物を避けて耐えろ！（指を離すとポーズ）';
+            sfxStart();
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (mode !== 'playing' || e.pointerId !== activePointerId) return;
+        const p = getCanvasPoint(e);
+
+        // 消しゴムの取得判定（線分で通過しても確実に拾えるように）
+        if (eraser) {
+          const p0 = prevPointerPos || p;
+          const dx = p.x - p0.x;
+          const dy = p.y - p0.y;
+          const lenSq = dx * dx + dy * dy;
+          const t = lenSq > 0
+            ? Math.max(0, Math.min(1, ((eraser.x - p0.x) * dx + (eraser.y - p0.y) * dy) / lenSq))
+            : 0;
+          const cx = p0.x + dx * t;
+          const cy = p0.y + dy * t;
+          if (Math.hypot(cx - eraser.x, cy - eraser.y) <= eraser.r + 14) {
+            pickupEraser();
+          }
+        }
+
+        if (invincibleTimer > 0) {
+          eraseAlongSegment(prevPointerPos || p, p);
+        } else {
+          renderHitMask();
+          const col = checkSegmentCollision(prevPointerPos || p, p);
+          if (col.hit) {
+            triggerGameOver(col.x, col.y, 'wall', detectHitSource(col.x, col.y));
+            return;
+          }
+        }
+
+        pointerPos = p;
+        prevPointerPos = p;
+        trail.push({ x: p.x, y: p.y });
+        if (trail.length > 36) trail.shift();
+      });
+
+      function handlePointerEnd(e) {
+        if (mode !== 'playing' || e.pointerId !== activePointerId) return;
+        mode = 'paused';
+        pausedAtMs = performance.now();
+        pausePenaltyAccumMs = 0;
+        activePointerId = null;
+        statusHint.innerHTML = '一時停止中（0.1秒ごとに<strong>-1pt</strong>）：光っている丸で再開';
+        sfxPause();
+      }
+
+      canvas.addEventListener('pointerup', handlePointerEnd);
+      canvas.addEventListener('pointercancel', handlePointerEnd);
+
+      // ボタン操作
+      btnStart.addEventListener('click', () => {
+        ensureAudio();
+        prepareReady();
+      });
+
+      btnRetry.addEventListener('click', () => {
+        ensureAudio();
+        prepareReady();
+      });
+
+      btnMute.addEventListener('click', () => {
+        muted = !muted;
+        updateHUD();
+      });
+
+      // メインループ
+      function draw(now) {
+        if (!lastFrameTime) lastFrameTime = now;
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        // タイトル画面の背景デモ（ゆっくり流れる白いグリッド＋黒いブロック）
+        if (mode === 'menu') {
+          scrollOffset = (scrollOffset + 60 * dt) % 48;
+          if (obstacles.length < 4 && Math.random() < dt * 0.9) {
+            obstacles.push({
+              type: 'rect',
+              x: Math.random() * (W - 90),
+              y: -90,
+              w: 60 + Math.random() * 60,
+              h: 40 + Math.random() * 50,
+              vx: 0,
+              vy: 90 + Math.random() * 45
+            });
+          }
+          for (let i = obstacles.length - 1; i >= 0; i--) {
+            const ob = obstacles[i];
+            ob.y += ob.vy * dt;
+            if (ob.y > H + 120) obstacles.splice(i, 1);
+          }
+        }
+
+        if (mode === 'paused') {
+          // ポーズ中は0.1秒（100ms）ごとに -1ポイント（0未満にはならない）
+          pausePenaltyAccumMs += dt * 1000;
+          if (pausePenaltyAccumMs >= 100) {
+            const drop = Math.floor(pausePenaltyAccumMs / 100);
+            pausePenaltyAccumMs -= drop * 100;
+            const prevScore = score;
+            score = Math.max(0, score - drop);
+            pausePenalty += (prevScore - score);
+            if (prevScore !== score) updateHUD();
+          }
+        }
+
+        if (mode === 'playing') {
+          // 0.01秒（10ms）ごとに +1ポイント + 消去ボーナス - ポーズ減点
+          score = Math.max(0, Math.floor((now - startTimeMs) / 10) + bonusScore - pausePenalty);
+          level = 1 + Math.floor(score / 800);
+          if (level > lastLevel) {
+            lastLevel = level;
+            levelFlash = 0.6;
+            sfxLevelUp();
+          }
+          updateHUD();
+
+          const gridSpeed = 120 + Math.min(level - 1, 14) * 24;
+          scrollOffset = (scrollOffset + gridSpeed * dt) % 48;
+
+          // グリッド黒塗りパターンがアクティブかどうか判定
+          const hasGridActive = obstacles.some((o) => o.type === 'grid');
+
+          // 一定間隔でグリッドパターンを予約（予約中は新規スポーンを止めて既存オブジェクトを捌き切る）
+          if (!hasGridActive && !gridQueued) {
+            gridCooldown -= dt;
+            if (gridCooldown <= 0) {
+              gridQueued = true;
+            }
+          }
+
+          if (hasGridActive) {
+            // グリッドパターン中は他のオブジェクトを飛ばさない
+          } else if (gridQueued) {
+            if (obstacles.length === 0) {
+              gridQueued = false;
+              let cols = 2;
+              let rows = 2;
+              let fillCount = 2;
+              let extraWarn = 0;
+
+              if (level >= 4) {
+                const pick = Math.random();
+                if (pick < 0.45) {
+                  // 3×3で4〜6マス塗り潰し
+                  cols = 3;
+                  rows = 3;
+                  fillCount = 4 + Math.floor(Math.random() * 3); // 4, 5, 6
+                  extraWarn = 0.22;
+                } else if (pick < 0.8) {
+                  // 2×2で3マス塗り潰し
+                  cols = 2;
+                  rows = 2;
+                  fillCount = 3;
+                  extraWarn = 0.14;
+                } else {
+                  // 2×2で2マス塗り潰し
+                  cols = 2;
+                  rows = 2;
+                  fillCount = 2;
+                }
+              } else if (level >= 3) {
+                // LV.3は2×2の2マス or 3マス
+                fillCount = Math.random() < 0.5 ? 2 : 3;
+                if (fillCount === 3) extraWarn = 0.14;
+              }
+
+              const total = cols * rows;
+              const pool = Array.from({ length: total }, (_, i) => i);
+              for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+              }
+              obstacles.push({
+                type: 'grid',
+                cols,
+                rows,
+                cells: pool.slice(0, fillCount),
+                phase: 'warn', // 'warn' -> 'active' -> 'fade'
+                timer: 0,
+                warnDur: Math.max(0.88, 1.55 - Math.min(level - 1, 12) * 0.055) + extraWarn,
+                activeDur: Math.max(0.85, 1.1 - Math.min(level - 1, 10) * 0.02),
+                fadeDur: 0.3
+              });
+              sfxGridWarn();
+              gridCooldown = Math.max(7.5, 13.0 - Math.min(level - 1, 8) * 0.5) + Math.random() * 3.0;
+              spawnTimer = 0.7;
+            }
+          } else {
+            // 障害物スポーン間隔（序盤はゆったり、レベルに応じて徐々に短くなる）
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+              spawnObstaclePattern(level);
+              const interval = Math.max(0.75, 2.1 - (level - 1) * 0.13);
+              spawnTimer = interval * (0.9 + Math.random() * 0.2);
+            }
+          }
+
+          // 障害物更新（上下左右の全方向で画面外に出たら削除）
+          for (let i = obstacles.length - 1; i >= 0; i--) {
+            const ob = obstacles[i];
+            if (ob.erased) {
+              ob.eraseFade -= dt * 2.2;
+              if (ob.eraseFade <= 0) {
+                obstacles.splice(i, 1);
+                continue;
+              }
+            }
+            if (ob.cellEraseFade) {
+              for (const k in ob.cellEraseFade) {
+                if (ob.cellEraseFade[k] > 0) {
+                  ob.cellEraseFade[k] = Math.max(0, ob.cellEraseFade[k] - dt * 2.2);
+                }
+              }
+            }
+            if (ob.type === 'rect') {
+              ob.x += ob.vx * dt;
+              ob.y += ob.vy * dt;
+              if (
+                ob.y > H + 260 ||
+                ob.y + ob.h < -260 ||
+                ob.x > W + 260 ||
+                ob.x + ob.w < -260
+              ) {
+                obstacles.splice(i, 1);
+              }
+            } else if (ob.type === 'spinner') {
+              ob.x += (ob.vx || 0) * dt;
+              ob.y += (ob.vy || 0) * dt;
+              ob.angle += ob.vAngle * dt;
+              const m = ob.len + 140;
+              if (ob.y > H + m || ob.y < -m || ob.x > W + m || ob.x < -m) {
+                obstacles.splice(i, 1);
+              }
+            } else if (ob.type === 'arrow') {
+              ob.timer += dt;
+              if (ob.phase === 'enter') {
+                const t = Math.min(1, ob.timer / ob.enterDur);
+                const ease = 1 - Math.pow(1 - t, 3);
+                ob.x = ob.startX + (ob.holdX - ob.startX) * ease;
+                ob.y = ob.startY + (ob.holdY - ob.startY) * ease;
+                if (t >= 1) {
+                  ob.phase = 'pause';
+                  ob.timer = 0;
+                }
+              } else if (ob.phase === 'pause') {
+                ob.x = ob.holdX;
+                ob.y = ob.holdY;
+                if (ob.timer >= ob.pauseDur) {
+                  ob.phase = 'dash';
+                  ob.timer = 0;
+                }
+              } else {
+                ob.x += Math.cos(ob.angle) * ob.dashSpeed * dt;
+                ob.y += Math.sin(ob.angle) * ob.dashSpeed * dt;
+                if (ob.y > H + 120 || ob.y < -120 || ob.x > W + 120 || ob.x < -120) {
+                  obstacles.splice(i, 1);
+                }
+              }
+            } else if (ob.type === 'star') {
+              ob.timer += dt;
+              ob.angle += ob.vAngle * dt;
+              if (ob.subtype === 'homing') {
+                if (ob.phase === 'track') {
+                  const desired = Math.atan2(pointerPos.y - ob.y, pointerPos.x - ob.x);
+                  let cur = Math.atan2(ob.vy, ob.vx);
+                  let diff = desired - cur;
+                  while (diff > Math.PI) diff -= Math.PI * 2;
+                  while (diff < -Math.PI) diff += Math.PI * 2;
+                  const maxTurn = ob.turnRate * dt;
+                  cur += Math.max(-maxTurn, Math.min(maxTurn, diff));
+                  ob.vx = Math.cos(cur) * ob.speed;
+                  ob.vy = Math.sin(cur) * ob.speed;
+                  ob.x += ob.vx * dt;
+                  ob.y += ob.vy * dt;
+                  if (ob.timer >= ob.trackDur) {
+                    ob.phase = 'shrink';
+                    ob.timer = 0;
+                  }
+                } else {
+                  const t = Math.min(1, ob.timer / ob.shrinkDur);
+                  ob.r = ob.baseR * (1 - t);
+                  if (t >= 1 || ob.r <= 0.5) {
+                    obstacles.splice(i, 1);
+                  }
+                }
+              } else if (ob.phase === 'toCenter') {
+                const t = Math.min(1, ob.timer / ob.moveDur);
+                const ease = 1 - Math.pow(1 - t, 3);
+                ob.x = ob.startX + (ob.targetX - ob.startX) * ease;
+                ob.y = ob.startY + (ob.targetY - ob.startY) * ease;
+                ob.r = ob.baseR;
+                if (t >= 1) {
+                  ob.phase = 'grow';
+                  ob.timer = 0;
+                }
+              } else if (ob.phase === 'grow') {
+                const t = Math.min(1, ob.timer / ob.growDur);
+                const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+                ob.r = ob.baseR + (ob.maxR - ob.baseR) * ease;
+                if (t >= 1) {
+                  ob.phase = 'shrink';
+                  ob.timer = 0;
+                }
+              } else {
+                const t = Math.min(1, ob.timer / ob.shrinkDur);
+                const ease = Math.pow(t, 1.8);
+                ob.r = ob.maxR * (1 - ease);
+                if (t >= 1 || ob.r <= 0.5) {
+                  obstacles.splice(i, 1);
+                }
+              }
+            } else if (ob.type === 'grid') {
+              ob.timer += dt;
+              if (ob.phase === 'warn') {
+                if (ob.timer >= ob.warnDur) {
+                  ob.phase = 'active';
+                  ob.timer = 0;
+                  shakeTimer = Math.max(shakeTimer, 0.12);
+                  sfxGridSlam();
+                }
+              } else if (ob.phase === 'active') {
+                if (ob.timer >= ob.activeDur) {
+                  ob.phase = 'fade';
+                  ob.timer = 0;
+                }
+              } else if (ob.phase === 'fade') {
+                if (ob.timer >= ob.fadeDur) {
+                  obstacles.splice(i, 1);
+                  spawnTimer = 0.75;
+                }
+              }
+            }
+          }
+
+          // 無敵タイマー更新
+          if (invincibleTimer > 0) {
+            invincibleTimer = Math.max(0, invincibleTimer - dt);
+            if (invincibleTimer === 0) {
+              eraseCombo = 0;
+              statusHint.innerHTML = '白い画面を進んで黒い障害物を避けろ！';
+            }
+          }
+
+          // 消しゴムスポーン管理（未取得のあいだは常に1個まで・重複なし）
+          if (!eraser) {
+            eraserSpawnTimer -= dt;
+            if (eraserSpawnTimer <= 0) {
+              spawnEraser();
+              eraserSpawnTimer = 20.0;
+            }
+          } else {
+            eraser.age += dt;
+            if (Math.hypot(pointerPos.x - eraser.x, pointerPos.y - eraser.y) <= eraser.r + 14) {
+              pickupEraser();
+            }
+          }
+
+          // 止まっている指にも動いてきた黒がぶつかるので毎フレーム判定（無敵中は黒を白く消去）
+          if (invincibleTimer > 0) {
+            eraseAtPoint(pointerPos.x, pointerPos.y);
+          } else {
+            renderHitMask();
+            if (isPointBlack(pointerPos.x, pointerPos.y)) {
+              triggerGameOver(pointerPos.x, pointerPos.y, 'wall', detectHitSource(pointerPos.x, pointerPos.y));
+            }
+          }
+        }
+
+        // パーティクル更新
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.93;
+          pt.vy *= 0.93;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        // 描画開始
+        ctx.save();
+        if (shakeTimer > 0) {
+          shakeTimer = Math.max(0, shakeTimer - dt);
+          const mag = shakeTimer * 36;
+          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        }
+
+        // 大半を占める純白のフィールド
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        // うっすら流れるグリッド（スピード感の演出）
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.055)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= W; x += 48) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = -48 + scrollOffset; y <= H + 48; y += 48) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        // 背景の大きな薄いスコア表示
+        if (mode === 'playing' || mode === 'paused' || mode === 'gameover') {
+          ctx.save();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.075)';
+          ctx.font = '900 108px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(score), W / 2, H / 2);
+          ctx.font = '700 16px system-ui, sans-serif';
+          ctx.fillText(mode === 'paused' ? 'PAUSED (-1 / 0.1s)' : 'POINTS', W / 2, H / 2 + 64);
+          ctx.restore();
+        }
+
+        // レベルアップ時の淡いエメラルドフラッシュ
+        if (levelFlash > 0) {
+          levelFlash = Math.max(0, levelFlash - dt * 1.4);
+          ctx.fillStyle = `rgba(16, 185, 129, ${levelFlash * 0.16})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // 迫ってくる黒い障害物
+        drawObstacleList(ctx, '#09090b', true);
+
+        // 消しゴムアイテム（黒い障害物の上にも常に視認できるように描画）
+        if (eraser && (mode === 'playing' || mode === 'paused' || mode === 'gameover')) {
+          drawEraser(ctx, eraser, now);
+        }
+
+        // 無敵中の残り時間バー（画面上部）
+        if ((mode === 'playing' || mode === 'paused') && invincibleTimer > 0) {
+          const ratio = invincibleTimer / 4.0;
+          const barW = 160;
+          const barH = 10;
+          const bx = (W - barW) / 2;
+          const by = 18;
+          ctx.save();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.beginPath();
+          ctx.roundRect(bx - 10, by - 6, barW + 20, 32, 10);
+          ctx.fill();
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '900 11px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(`無敵 ${invincibleTimer.toFixed(1)}s`, W / 2, by - 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.beginPath();
+          ctx.roundRect(bx, by + 13, barW, barH - 4, 4);
+          ctx.fill();
+          ctx.fillStyle = invincibleTimer < 1.0 && Math.floor(now / 120) % 2 === 0 ? '#fbbf24' : '#38bdf8';
+          ctx.beginPath();
+          ctx.roundRect(bx, by + 13, barW * ratio, barH - 4, 4);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 待機中（Ready）の中央ガイド表示
+        if (mode === 'ready') {
+          const pulse = 1 + Math.sin(now * 0.006) * 0.09;
+          ctx.save();
+          ctx.translate(W / 2, H * 0.68);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 56 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(0, 0, 48, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#047857';
+          ctx.font = '900 14px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('HOLD TO START', 0, 0);
+          ctx.restore();
+        }
+
+        // 軌跡トレイル
+        if (trail.length > 1) {
+          for (let i = 1; i < trail.length; i++) {
+            const alpha = (i / trail.length) * 0.65;
+            ctx.strokeStyle = `rgba(6, 182, 212, ${alpha})`;
+            ctx.lineWidth = 3 + (i / trail.length) * 7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+            ctx.lineTo(trail[i].x, trail[i].y);
+            ctx.stroke();
+          }
+        }
+
+        // 一時停止中のガイド表示（同じ場所にタッチして再開）
+        if (mode === 'paused') {
+          ctx.save();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+          ctx.fillRect(0, 0, W, H);
+
+          const pulse = 1 + Math.sin(now * 0.008) * 0.1;
+          ctx.translate(pointerPos.x, pointerPos.y);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 38 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(0, 0, 34, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#06b6d4';
+          ctx.beginPath();
+          ctx.arc(0, 0, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          // 再開ラベル（画面上下端に近い場合は内側へ寄せる）
+          const labelY = pointerPos.y < 85 ? 54 : -54;
+          ctx.font = '900 12px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const text = 'ここを押して再開（-1 / 0.1秒）';
+          const tw = ctx.measureText(text).width;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+          ctx.beginPath();
+          ctx.roundRect(-tw / 2 - 12, labelY - 13, tw + 24, 26, 999);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(text, 0, labelY + 0.5);
+          ctx.restore();
+        }
+
+        // 現在の指／カーソル位置
+        if (mode === 'playing') {
+          if (invincibleTimer > 0) {
+            const flashFast = invincibleTimer < 1.0 && Math.floor(now / 90) % 2 === 0;
+            const ringR = 20 + Math.sin(now * 0.015) * 3;
+            ctx.save();
+            ctx.fillStyle = flashFast ? 'rgba(251, 191, 36, 0.25)' : 'rgba(56, 189, 248, 0.24)';
+            ctx.beginPath();
+            ctx.arc(pointerPos.x, pointerPos.y, ringR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = flashFast ? '#fbbf24' : '#0ea5e9';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(pointerPos.x, pointerPos.y, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.fillStyle = invincibleTimer > 0 ? '#38bdf8' : '#06b6d4';
+          ctx.beginPath();
+          ctx.arc(pointerPos.x, pointerPos.y, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = invincibleTimer > 0 ? '#ffffff' : '#0f172a';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        // ミス地点のXマーク
+        if (failMark && failMark.life > 0) {
+          failMark.life = Math.max(0, failMark.life - dt * 0.85);
+          ctx.save();
+          ctx.translate(failMark.x, failMark.y);
+          ctx.strokeStyle = `rgba(239, 68, 68, ${Math.min(1, failMark.life * 1.4)})`;
+          ctx.lineWidth = 6;
+          ctx.lineCap = 'round';
+          const s = 14;
+          ctx.beginPath();
+          ctx.moveTo(-s, -s); ctx.lineTo(s, s);
+          ctx.moveTo(s, -s); ctx.lineTo(-s, s);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // パーティクル描画
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 消去ボーナスポップアップ更新＆描画
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pp = popups[i];
+          pp.y += pp.vy * dt;
+          pp.vy *= 0.94;
+          pp.life -= dt;
+          if (pp.life <= 0) {
+            popups.splice(i, 1);
+            continue;
+          }
+          const alpha = Math.min(1, (pp.life / pp.maxLife) * 1.45);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (pp.sub) {
+            ctx.font = '900 12px system-ui, sans-serif';
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#ffffff';
+            ctx.strokeText(pp.sub, pp.x, pp.y - 19);
+            ctx.fillStyle = pp.color;
+            ctx.fillText(pp.sub, pp.x, pp.y - 19);
+          }
+          ctx.font = '900 22px system-ui, sans-serif';
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeText(pp.text, pp.x, pp.y);
+          ctx.fillStyle = pp.color;
+          ctx.fillText(pp.text, pp.x, pp.y);
+          ctx.restore();
+        }
+
+        ctx.restore();
+        rafId = requestAnimationFrame(draw);
+      }
+
+      window.onload = () => {
+        updateHUD();
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(draw);
+      };
+    })();
+  </script>
+</body>
+</html>
